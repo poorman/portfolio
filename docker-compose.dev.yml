@@ -1,0 +1,48 @@
+version: '3.3'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+      args:
+        SANITY_PROJECT_ID: ${SANITY_PROJECT_ID}
+        SANITY_DATASET: ${SANITY_DATASET:-production}
+    container_name: pbieda-frontend
+    ports:
+      - "3012:3000"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend-http.rule=Host(`pbieda.com`)"
+      - "traefik.http.routers.frontend-http.entrypoints=web"
+      - "traefik.http.routers.frontend-http.middlewares=redirect-https"
+      - "traefik.http.routers.frontend.rule=Host(`pbieda.com`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls=true"
+      - "traefik.http.routers.frontend.tls.certresolver=le"
+      - "traefik.http.services.frontend.loadbalancer.server.port=3000"
+    volumes:
+      # Mount source code for hot-reload
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - ./frontend/next.config.js:/app/next.config.js
+      - ./frontend/tailwind.config.ts:/app/tailwind.config.ts
+      - ./frontend/tsconfig.json:/app/tsconfig.json
+      - ./frontend/postcss.config.js:/app/postcss.config.js
+      # Keep node_modules and .next in container (not mounted from host)
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NODE_ENV=development
+      - NEXT_TELEMETRY_DISABLED=1
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-Portfolio Contact <onboarding@resend.dev>}
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-pete.bieda@gmail.com}
+    networks:
+      - pbieda-portfolio_pbieda-network
+    command: npm run dev
+
+networks:
+  pbieda-portfolio_pbieda-network:
+    external: true
+
